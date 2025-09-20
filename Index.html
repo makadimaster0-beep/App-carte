@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application Agents Chancellerie</title>
+<style>
+  body {margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;background:#000;color:#fff;text-align:center;}
+  h1 {text-transform:uppercase;margin:10px 0;}
+  .pres {color:#c0392b;font-weight:bold;margin-bottom:20px;}
+  input[type=password], input[type=text], input[type=file] {padding:10px;margin:6px 0;width:90%;border-radius:6px;border:none;background:#111;color:#fff;}
+  button {padding:10px 15px;margin:6px;border:none;border-radius:8px;cursor:pointer;}
+  .btn-primary {background:#2ecc71;color:#fff;}
+  .btn-admin {background:#2980b9;color:#fff;}
+  .btn-danger {background:#e74c3c;color:#fff;}
+  .hidden {display:none;}
+  .photo-grid {display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px;}
+  .photo-grid img {width:120px;height:120px;border-radius:8px;cursor:pointer;border:2px solid #fff;}
+  .identity-popup {position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#111;color:#fff;padding:20px;border-radius:10px;z-index:1000;text-align:center;font-size:20px;}
+  .overlay {position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:999;}
+  label {display:block;text-align:left;margin-left:5%;margin-top:10px;}
+</style>
+</head>
+<body>
+
+<div id="screen-lock">
+  <h1>BIENVENUE AU AGENTS ET CADRES DE LA CHANCELLERIE DES ORDRES NATIONAUX</h1>
+  <div class="pres">LA PRESIDENCE DE LA RÉPUBLIQUE</div>
+  <label for="memberPassword">Mot de passe du membre :</label>
+  <input type="password" id="memberPassword" placeholder="Entrez le mot de passe">
+  <div>
+    <button class="btn-primary" onclick="loginMember()">Accéder</button>
+    <button class="btn-admin" onclick="ouvrirAjout(true)">Admin / Ajouter membre</button>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <h1>BIENVENUE AU AGENTS ET CADRES DE LA CHANCELLERIE DES ORDRES NATIONAUX</h1>
+  <div class="pres">LA PRESIDENCE DE LA RÉPUBLIQUE</div>
+  <div id="photoContainer" class="photo-grid"></div>
+  <button class="btn-danger" onclick="deconnecter()">Déconnexion</button>
+</div>
+
+<div id="formAjout" class="hidden">
+  <h2>Enregistrement Admin</h2>
+  <label for="adminPassInput">Mot de passe administrateur :</label>
+  <input type="password" id="adminPassInput" placeholder="Mot de passe admin">
+  <div>
+    <button class="btn-admin" onclick="validerAdmin()">Valider</button>
+    <button class="btn-danger" onclick="retourAccueil()">Retour</button>
+  </div>
+
+  <div id="adminArea" class="hidden">
+    <label for="nom">Nom :</label>
+    <input type="text" id="nom">
+    <label for="postnom">Postnom :</label>
+    <input type="text" id="postnom">
+    <label for="prenom">Prénom :</label>
+    <input type="text" id="prenom">
+    <label for="grade">Grade :</label>
+    <input type="text" id="grade">
+    <label for="fonction">Fonction :</label>
+    <input type="text" id="fonction">
+    <label for="photoUrl">Photo (URL ou fichier) :</label>
+    <input type="text" id="photoUrl">
+    <input type="file" id="photoFile" accept="image/*">
+    <img id="preview" class="hidden" style="width:100px;height:100px;border-radius:8px;margin-top:10px;" alt="preview">
+    <label for="mdpMembre">Mot de passe du membre :</label>
+    <input type="text" id="mdpMembre">
+    <div>
+      <button class="btn-primary" onclick="saveMembre()">Enregistrer</button>
+      <button onclick="annulerAjout()">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ADMIN_PASSWORD = "1985";
+const STORAGE_KEY = "agents_chancellerie";
+let membres = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+let adminVerified = false;
+
+function loginMember(){
+  const pw = document.getElementById('memberPassword').value.trim();
+  let found=false;
+  for(const id in membres){
+    if(membres[id].mdp===pw){
+      showMemberPhotos([membres[id]]);
+      found=true;
+      break;
+    }
+  }
+  if(!found){
+    alert("Mot de passe incorrect. Contactez l’administrateur.");
+  } else {
+    document.getElementById('screen-lock').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+  }
+}
+
+function showMemberPhotos(list){
+  const container=document.getElementById('photoContainer');
+  container.innerHTML="";
+  list.forEach((m)=>{
+    const img=document.createElement('img');
+    img.src=m.photo;
+    img.title=m.nom+" "+m.postnom+" "+m.prenom;
+    img.onclick=()=>showIdentityPopup(m);
+    container.appendChild(img);
+  });
+}
+
+function showIdentityPopup(m){
+  const overlay=document.createElement('div');
+  overlay.className='overlay';
+  const popup=document.createElement('div');
+  popup.className='identity-popup';
+  popup.innerHTML=`
+    <strong>Nom complet :</strong> ${m.nom} ${m.postnom} ${m.prenom}<br>
+    <strong>Grade :</strong> ${m.grade}<br>
+    <strong>Fonction :</strong> ${m.fonction}<br>
+    <img src="${m.photo}" style="width:200px;height:200px;border-radius:10px;margin-top:10px;">
+  `;
+  overlay.onclick=()=>overlay.remove();
+  overlay.appendChild(popup);
+  document.body.appendChild(overlay);
+}
+
+function deconnecter(){
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('screen-lock').classList.remove('hidden');
+  document.getElementById('memberPassword').value="";
+}
+
+function ouvrirAjout(fromLock){
+  document.getElementById('screen-lock').classList.add('hidden');
+  document.getElementById('formAjout').classList.remove('hidden');
+  document.getElementById('adminArea').classList.add('hidden');
+  document.getElementById('adminPassInput').value="";
+}
+
+function validerAdmin(){
+  const val=document.getElementById('adminPassInput').value.trim();
+  if(val===ADMIN_PASSWORD){
+    adminVerified=true;
+    document.getElementById('adminArea').classList.remove('hidden');
+  } else {
+    alert("Mot de passe administrateur incorrect !");
+  }
+}
+
+function retourAccueil(){
+  adminVerified=false;
+  document.getElementById('formAjout').classList.add('hidden');
+  document.getElementById('adminArea').classList.add('hidden');
+  document.getElementById('screen-lock').classList.remove('hidden');
+}
+
+const photoFile=document.getElementById('photoFile');
+photoFile.addEventListener('change', function(ev){
+  const f=ev.target.files[0];
+  if(!f) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    document.getElementById('preview').src=e.target.result;
+    document.getElementById('preview').classList.remove('hidden');
+    document.getElementById('photoUrl').value=e.target.result;
+  }
+  reader.readAsDataURL(f);
+});
+
+function saveMembre(){
+  if(!adminVerified){ alert("Validez le mot de passe admin pour enregistrer."); return; }
+  const nom=document.getElementById('nom').value.trim();
+  const postnom=document.getElementById('postnom').value.trim();
+  const prenom=document.getElementById('prenom').value.trim();
+  const grade=document.getElementById('grade').value.trim();
+  const fonction=document.getElementById('fonction').value.trim();
+  const photo=document.getElementById('photoUrl').value.trim();
+  const mdp=document.getElementById('mdpMembre').value.trim();
+  if(!nom||!postnom||!prenom||!grade||!fonction||!photo||!mdp){
+    alert("Veuillez remplir tous les champs.");
+    return;
+  }
+  const id=nom+postnom+prenom;
+  membres[id]={nom,postnom,prenom,grade,fonction,photo,mdp};
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(membres));
+  alert("Membre enregistré avec succès !");
+  adminVerified=false;
+  document.getElementById('formAjout').classList.add('hidden');
+  document.getElementById('adminArea').classList.add('hidden');
+  document.getElementById('screen-lock').classList.remove('hidden');
+  document.getElementById('preview').classList.add('hidden');
+  document.getElementById('preview').src="";
+  document.getElementById('nom').value="";
+  document.getElementById('postnom').value="";
+  document.getElementById('prenom').value="";
+  document.getElementById('grade').value="";
+  document.getElementById('fonction').value="";
+  document.getElementById('photoUrl').value="";
+  document.getElementById('mdpMembre').value="";
+}
+</script>
+
+</body>
+</html>
